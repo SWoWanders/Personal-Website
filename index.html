@@ -192,6 +192,15 @@ svg use{overflow:visible}
 /* SWoW Music's tiles: two across, then Buy and the Sound Gallery each across the whole width */
 @media (min-width:600px){ #swow-tiles{grid-template-columns:1fr 1fr} #swow-tiles>.t-red{grid-column:1/-1} }
 .tile small{font-weight:600; font-stretch:100%; font-size:13px; letter-spacing:.08em; text-transform:none; opacity:.85}
+.buy .gum{cursor:default; justify-content:flex-start; gap:14px}
+.gum-list{list-style:none; margin:0; padding:0; display:grid; gap:10px}
+.gum-list a{display:grid; grid-template-columns:56px 1fr auto; align-items:center; gap:14px; padding:8px 14px 8px 8px; background:var(--cream); color:#000; border:3px solid #000; box-shadow:4px 5px 0 #000;
+  text-decoration:none; font-weight:900; font-size:clamp(17px,2.2vw,21px); text-transform:none; letter-spacing:0; transition:transform .2s ease, box-shadow .2s ease}
+.gum-list img{width:56px; height:56px; object-fit:cover; border:2px solid #000; display:block}
+.gum-list small{display:block; margin-top:3px; opacity:.75}
+.gum-list b{font-size:24px}
+.gum-list a:hover, .gum-list a:focus-visible, .nav-mode .gum-list a:focus{transform:translate(-2px,-3px); box-shadow:7px 9px 0 #000}
+
 .tile:hover{filter:brightness(1.08)}
 .nav-mode .tile:focus{outline:5px solid #000; outline-offset:-12px; box-shadow:inset 0 0 0 12px var(--yellow)}
 .t-red{background:var(--wred); color:#fff} .t-cyan{background:var(--cyan); color:#000} .t-blue{background:var(--blue); color:#000}
@@ -517,8 +526,13 @@ body[data-room="gus"]{--paper:#004C68; --p1:#93D27D; --p2:#EDB41A; --p3:#9B4AA8;
       <div class="buy" role="group" aria-labelledby="swow-buy">
         <h3 id="swow-buy">Buy</h3>
         <div class="buy-row">
-          <a class="tile t-red" data-link="swow.gumroadXmas" data-name="Gumroad">Gumroad<small>This Christmas · new</small></a>
-          <a class="tile t-cream" data-link="swow.gumroad" data-name="Gumroad">Gumroad<small>Beat Generations</small></a>
+          <div class="tile t-red gum" role="group" aria-labelledby="gum-h">
+            <span id="gum-h">Gumroad</span>
+            <ul class="gum-list">
+              <li><a data-link="swow.gumroadXmas" data-name="This Christmas"><img src="music/this-christmas.jpg" alt="" width="56" height="56"><span>This Christmas<small>New · 24 holiday songs</small></span><b aria-hidden="true">→</b></a></li>
+              <li><a data-link="swow.gumroad" data-name="Beat Generations"><img src="music/beat-generations.jpg" alt="" width="56" height="56"><span>Beat Generations<small>Jazz, folk &amp; spoken word</small></span><b aria-hidden="true">→</b></a></li>
+            </ul>
+          </div>
           <a class="tile t-cyan" data-link="swow.bandcamp" data-name="Bandcamp">Bandcamp<small>All albums</small></a>
         </div>
       </div>
