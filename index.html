@@ -127,11 +127,11 @@ body[data-room="hub"] .s-half{background:var(--p2)}   /* keeps the teal SWoW bad
 .badge{display:flex; flex-direction:column; align-items:center; gap:clamp(8px,1.6vmin,14px); text-decoration:none; color:#000; border-radius:12px; outline-offset:8px}
 .nav-mode .badge:focus{outline:none; box-shadow:none}
 .disc{
-  position:relative; width:var(--b); aspect-ratio:1; border-radius:50%; display:block;
+  position:relative; width:var(--b); height:var(--b); min-height:0; flex:none; aspect-ratio:1; border-radius:50%; display:block;
   box-shadow:1.2vmin 1.6vmin 0 rgba(0,0,0,.24);
   transition:transform .4s cubic-bezier(.2,.9,.3,1.35), box-shadow .4s ease;
 }
-.disc svg{width:100%; height:100%; display:block; overflow:visible}
+.disc svg{position:absolute; inset:0; width:100%; height:100%; display:block; overflow:visible}
 svg use{overflow:visible}
 .badge:hover .disc, .nav-mode .badge:focus .disc{transform:translate(-.7vmin,-.9vmin) scale(1.06); box-shadow:2.6vmin 3.2vmin 0 rgba(0,0,0,.26)}
 .badge:active .disc{transform:scale(.97)}
