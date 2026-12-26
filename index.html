@@ -236,6 +236,72 @@ body[data-room="gus"]{--paper:#004C68; --p1:#93D27D; --p2:#EDB41A; --p3:#9B4AA8;
 .ep.all .th{display:grid; place-items:center; background:#93D27D}
 .ep.all .th b{font-weight:900; font-size:22px; text-transform:uppercase}
 
+/* ---------- Gus & Wendell: the record shelf ---------- */
+.shelf-intro{margin:-4px 0 18px; max-width:62ch; line-height:1.5}
+.crates{display:flex; gap:0; margin:0 0 18px; border:4px solid #000; width:max-content; max-width:100%; box-shadow:5px 6px 0 #000}
+.crate-tab{font:inherit; font-weight:900; text-transform:uppercase; letter-spacing:.04em; font-size:clamp(14px,2vw,18px); padding:12px clamp(14px,2.4vw,24px); border:0; cursor:pointer; background:var(--cream); color:#000; min-height:48px}
+.crate-tab + .crate-tab{border-left:4px solid #000}
+.crate-tab small{display:block; font-weight:700; font-size:12px; letter-spacing:.08em; opacity:.75}
+.crate-tab[data-who="W"][aria-selected="true"]{background:#93D27D}
+.crate-tab[data-who="G"][aria-selected="true"]{background:#9B4AA8; color:#fff}
+.crate-tab:hover{background:#FFF3D6} .crate-tab[aria-selected="true"]:hover{filter:brightness(1.05)}
+.crate-row{position:relative; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px}
+.flip{font:inherit; font-weight:900; font-size:22px; width:46px; height:46px; border:4px solid #000; background:#EDB41A; color:#000; cursor:pointer; box-shadow:3px 4px 0 #000; display:grid; place-items:center; padding:0}
+.flip:hover{transform:translate(-1px,-2px); box-shadow:4px 6px 0 #000}
+.flip:disabled{opacity:.3; cursor:default; transform:none}
+.crate{display:flex; gap:clamp(12px,2vw,20px); overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:4px; padding:6px 4px 16px; scrollbar-width:thin; overscroll-behavior-x:contain}
+.rec{flex:0 0 clamp(118px,24vw,168px); scroll-snap-align:start; display:flex; flex-direction:column; gap:8px; background:none; border:0; padding:0; font:inherit; color:#000; text-align:left; cursor:pointer}
+.rec img{width:100%; aspect-ratio:1; display:block; border:4px solid #000; box-shadow:4px 5px 0 #000; background:#004C68; transition:transform .25s ease, box-shadow .25s ease}
+.rec b{font-weight:900; font-size:14px; line-height:1.2}
+.rec span{font-size:12px; font-weight:700; opacity:.7; line-height:1.2}
+.rec:hover img, .nav-mode .rec:focus img{transform:translate(-2px,-4px) rotate(-1deg); box-shadow:7px 10px 0 #000}
+.rec[aria-pressed="true"] img{outline:5px solid #EDB41A; outline-offset:-10px; transform:translateY(-6px); box-shadow:6px 12px 0 #000}
+.nav-mode .rec:focus{outline:none; box-shadow:none} .nav-mode .rec:focus img{outline:5px solid #000; outline-offset:2px}
+.album{display:grid; grid-template-columns:minmax(0,min(340px,40%)) 1fr; gap:clamp(16px,3vw,34px); margin-top:14px; padding-top:22px; border-top:5px solid #000; align-items:start}
+@media (max-width:640px){ .album{grid-template-columns:1fr} .album-cover{max-width:300px} }
+.album-cover{width:100%; aspect-ratio:1; border:5px solid #000; box-shadow:9px 11px 0 #000; display:block; background:#004C68}
+.album-head .who{display:inline-block; font-weight:900; font-size:12px; letter-spacing:.12em; text-transform:uppercase; padding:4px 8px; background:#93D27D; border:3px solid #000}
+.album-head .who.g{background:#9B4AA8; color:#fff}
+.album-head h3{margin:10px 0 4px; font-weight:900; font-size:clamp(24px,3.6vw,38px); line-height:1.02; text-transform:uppercase}
+.album-head p{margin:0 0 14px; font-weight:700}
+.play-all{font:inherit; font-weight:900; text-transform:uppercase; letter-spacing:.06em; font-size:16px; padding:12px 20px; min-height:48px; border:4px solid #000; background:var(--red,#C81627); color:#fff; cursor:pointer; box-shadow:5px 6px 0 #000}
+.play-all:hover{transform:translate(-2px,-3px); box-shadow:7px 9px 0 #000}
+.tracks{list-style:none; margin:18px 0 0; padding:0; border-top:3px solid #000}
+.trk{display:grid; grid-template-columns:2.2em 1fr auto auto; align-items:center; gap:10px; width:100%; min-height:48px; padding:8px 10px; border:0; border-bottom:3px solid #000; background:none; font:inherit; color:#000; text-align:left; cursor:pointer}
+.trk:hover, .nav-mode .trk:focus{background:#FFF3D6; outline:none; box-shadow:inset 6px 0 0 #EDB41A}
+.trk .n{font-weight:900; opacity:.55; font-variant-numeric:tabular-nums}
+.trk .t{font-weight:800; line-height:1.25}
+.trk .d{font-variant-numeric:tabular-nums; font-weight:700; opacity:.7}
+.trk .tag{font-size:10px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; padding:2px 6px; border:2px solid #000; background:#EDB41A}
+.trk .tag.live{background:none; opacity:.55; border-style:dashed}
+.trk[aria-current="true"]{background:#004C68; color:var(--cream)} .trk[aria-current="true"] .n, .trk[aria-current="true"] .d{opacity:1}
+.trk[aria-current="true"] .tag{border-color:var(--cream); color:#000} .trk[aria-current="true"] .tag.live{color:var(--cream)}
+.eq{display:inline-flex; gap:2px; align-items:flex-end; height:14px; width:14px}
+.eq i{flex:1; background:currentColor; height:40%; animation:eq 1s ease-in-out infinite} .eq i:nth-child(2){animation-delay:-.4s} .eq i:nth-child(3){animation-delay:-.7s}
+.paused .eq i{animation-play-state:paused}
+@keyframes eq{0%,100%{height:25%} 50%{height:100%}}
+@media (prefers-reduced-motion:reduce){ .eq i{animation:none; height:70%} }
+.legend{margin:14px 0 0; font-size:13px; font-weight:700; opacity:.75; display:flex; gap:14px; flex-wrap:wrap; align-items:center}
+/* the now-playing bar */
+.np{position:fixed; left:50%; bottom:max(12px, env(safe-area-inset-bottom)); transform:translate(-50%, 140%); width:min(760px, calc(100% - 20px)); z-index:5;
+  display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"art info ctl" "bar bar bar"; gap:6px 12px; align-items:center;
+  background:#000; color:var(--cream); border:4px solid #000; box-shadow:0 0 0 4px #EDB41A, 8px 10px 0 rgba(0,0,0,.45); padding:10px 12px; transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.np.on{transform:translate(-50%, 0)}
+.np img{grid-area:art; width:54px; height:54px; border:3px solid var(--cream); display:block}
+.np .info{grid-area:info; min-width:0}
+.np .info b{display:block; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.np .info span{display:block; font-size:13px; opacity:.75; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.np .ctl{grid-area:ctl; display:flex; gap:6px}
+.np .ctl button{width:46px; height:46px; border:3px solid var(--cream); background:none; color:var(--cream); font:inherit; font-weight:900; font-size:18px; cursor:pointer; display:grid; place-items:center; padding:0}
+.np .ctl button.big{background:#EDB41A; color:#000; border-color:#EDB41A}
+.np .ctl button:hover{background:var(--cream); color:#000}
+.nav-mode .np button:focus, .nav-mode .np input:focus{outline:4px solid #EDB41A; outline-offset:2px; box-shadow:none}
+.np .bar{grid-area:bar; display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums}
+.np input[type=range]{width:100%; accent-color:#EDB41A; height:24px; margin:0}
+.np input[type=range]:disabled{opacity:.4}
+@media (max-width:480px){ .np{grid-template-areas:"art info info" "ctl ctl ctl" "bar bar bar"} .np .ctl{justify-content:center} }
+#room-gus.np-on .room-inner{padding-bottom:180px}
+
 .placeholder{aspect-ratio:16/9; border:5px dashed currentColor; display:grid; place-items:center; text-align:center; padding:20px; font-weight:700; opacity:.85}
 
 .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px}
@@ -566,8 +632,28 @@ body[data-room="gus"]{--paper:#004C68; --p1:#93D27D; --p2:#EDB41A; --p3:#9B4AA8;
       <h2>Episodes</h2>
       <div class="eps" id="gus-eps"></div>
     </div>
+    <div class="card shelf" id="gus-shelf">
+      <h2>The record shelf</h2>
+      <p class="shelf-intro">Flip through the brothers' records. Pick one to see the whole album, then play it all the way through or start from any track.</p>
+      <div class="crates" role="tablist" aria-label="Whose records">
+        <button class="crate-tab" role="tab" data-who="W" aria-selected="true">Wendell's records<small>Jazz &amp; classical</small></button>
+        <button class="crate-tab" role="tab" data-who="G" aria-selected="false">Gus's records<small>Rock &amp; roll</small></button>
+      </div>
+      <div class="crate-row">
+        <button class="flip" data-flip="-1" aria-label="Flip back">‹</button>
+        <div class="crate" id="crate" role="list"></div>
+        <button class="flip" data-flip="1" aria-label="Flip forward">›</button>
+      </div>
+      <div class="album" id="album" aria-live="polite"></div>
+    </div>
     <div class="card"><h2>Other channels</h2><div class="others" data-others="gus"></div></div>
   </div>
+    <div class="np" id="np" aria-label="Now playing" role="region">
+      <img alt="" id="np-art">
+      <div class="info"><b id="np-t">—</b><span id="np-a"></span></div>
+      <div class="ctl"><button id="np-prev" aria-label="Previous track">⏮</button><button id="np-play" class="big" aria-label="Pause">❚❚</button><button id="np-next" aria-label="Next track">⏭</button><button id="np-x" aria-label="Stop and close">✕</button></div>
+      <div class="bar"><span id="np-cur">0:00</span><input type="range" id="np-seek" min="0" max="100" step="1" value="0" aria-label="Position in track"><span id="np-dur">0:00</span></div>
+    </div>
 </section>
 
 <div class="modal" id="contact" hidden role="dialog" aria-modal="true" aria-labelledby="contactTitle">
@@ -713,6 +799,72 @@ $$('[data-link]').forEach(el=>{
     a.innerHTML='<span class="th"><b>All episodes</b></span><span class="tt">See everything on YouTube →</span>'; list.appendChild(a);
   }
   show(vids.find(v=>!v.short)||vids[0], false);
+})();
+
+/* ---------- Gus & Wendell: the record shelf (the music engine loads on first visit to the room) ---------- */
+(function(){
+  const crate=$('#crate'), album=$('#album'), np=$('#np'), room=$('#room-gus');
+  let ALB=[], who='W', sel=null, loading=null, dragging=false;
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const cover=a=>`gus-records/${a.key}.jpg`;
+  const fmt=x=>{ x=Math.max(0,Math.floor(x||0)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); };
+  const isFile=(a,i)=> (a.key==='j3'&&i===0) || (a.key==='r2'&&i===0) || (a.key==='c5' && /^(Mars|Venus|Mercury|Jupiter|Uranus)/.test(a.tracks[i][0]));
+  function script(src){ return new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=no; document.head.appendChild(s); }); }
+  function load(){ return loading || (loading = script('gus-records/albums.js').then(()=>script('gus-records/engine.js')).then(()=>{ ALB=window.GUS_ALBUMS||[]; GusRecords.on(update); })); }
+  function fillCrate(){
+    const list=ALB.filter(a=>a.owner===who);
+    crate.replaceChildren(...list.map(a=>{ const b=document.createElement('button'); b.type='button'; b.className='rec'; b.setAttribute('role','listitem'); b.dataset.key=a.key;
+      b.setAttribute('aria-pressed', sel&&sel.key===a.key?'true':'false'); b.setAttribute('aria-label', `${a.title} by ${a.artist}`);
+      b.innerHTML=`<img src="${cover(a)}" alt="" loading="lazy" width="168" height="168"><b>${esc(a.title)}</b><span>${esc(a.artist)}</span>`;
+      b.addEventListener('click',()=>{ if(dragging) return; open(a); album.scrollIntoView({block:'nearest', behavior:RM?'auto':'smooth'}); }); return b; }));
+    crate.scrollLeft=0; flips();
+    if(!sel || sel.owner!==who) open(list[0], true);
+  }
+  function open(a, quiet){
+    sel=a; $$('.rec',crate).forEach(b=>b.setAttribute('aria-pressed', b.dataset.key===a.key?'true':'false'));
+    const st=window.GusRecords?GusRecords.state():{};
+    album.innerHTML=`<img class="album-cover" src="${cover(a)}" alt="Cover of ${esc(a.title)} by ${esc(a.artist)}">
+      <div><div class="album-head"><span class="who ${a.owner==='G'?'g':''}">${a.owner==='G'?"Gus's record":"Wendell's record"}</span>
+        <h3>${esc(a.title)}</h3><p>${esc(a.artist)}${a.by?' · '+esc(a.by):''} · ${a.tracks.length} track${a.tracks.length>1?'s':''}</p>
+        <button class="play-all" type="button">▶ Play the album</button></div>
+        <ol class="tracks">${a.tracks.map((t,i)=>`<li><button class="trk" type="button" data-i="${i}" aria-label="Play ${esc(t[0])}"><span class="n">${i+1}</span><span class="t">${esc(t[0])}</span>${isFile(a,i)?'<span class="tag">Recording</span>':'<span class="tag live">In-browser</span>'}<span class="d">${t[1]}</span></button></li>`).join('')}</ol>
+        <p class="legend"><span><span class="tag" style="font-size:10px;font-weight:900;padding:2px 6px;border:2px solid #000;background:#EDB41A">Recording</span> studio recording</span><span><span class="tag" style="font-size:10px;font-weight:900;padding:2px 6px;border:2px dashed #000;opacity:.6">In-browser</span> made live in your browser by the show's music machines</span></p></div>`;
+    $('.play-all',album).addEventListener('click',()=>play(a,0));
+    $$('.trk',album).forEach(b=>b.addEventListener('click',()=>play(a,+b.dataset.i)));
+    if(st.album) update(st);
+  }
+  async function play(a,i){ try{ await load(); }catch(e){ toast('The record player could not load. Try again?'); return; } GusRecords.play(a,i); np.classList.add('on'); room.classList.add('np-on'); }
+  function update(st){
+    if(!st.album){ return; }
+    const a=st.album, t=a.tracks[st.i];
+    $('#np-art').src=cover(a); $('#np-t').textContent=t[0]; $('#np-a').textContent=`${a.artist} · ${a.title} · track ${st.i+1} of ${a.tracks.length}`;
+    const pb=$('#np-play'); pb.textContent=st.playing?'❚❚':'▶'; pb.setAttribute('aria-label', st.playing?'Pause':'Play');
+    const seek=$('#np-seek'); seek.disabled=!st.seekable; seek.max=Math.max(1,Math.floor(st.dur)); if(!seek.matches(':active')) seek.value=Math.floor(st.pos);
+    $('#np-cur').textContent=fmt(st.pos); $('#np-dur').textContent=fmt(st.dur);
+    $$('.trk',album).forEach(b=>{ const on=sel&&sel.key===a.key&&+b.dataset.i===st.i; b.setAttribute('aria-current', on?'true':'false'); b.classList.toggle('paused', on&&!st.playing);
+      const n=$('.n',b); n.innerHTML = on ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : String(+b.dataset.i+1); });
+    if(st.error) toast(st.error);
+  }
+  $$('.crate-tab').forEach(t=>t.addEventListener('click',()=>{ who=t.dataset.who; $$('.crate-tab').forEach(x=>x.setAttribute('aria-selected', x===t?'true':'false')); fillCrate(); }));
+  function flips(){ const max=crate.scrollWidth-crate.clientWidth-2; $('[data-flip="-1"]').disabled=crate.scrollLeft<=2; $('[data-flip="1"]').disabled=crate.scrollLeft>=max; }
+  $$('[data-flip]').forEach(b=>b.addEventListener('click',()=>crate.scrollBy({left:+b.dataset.flip*crate.clientWidth*.8, behavior:RM?'auto':'smooth'})));
+  crate.addEventListener('scroll',flips,{passive:true}); addEventListener('resize',flips);
+  // mouse users can drag the crate like flipping through records
+  let sx=0, sl=0, down=false;
+  crate.addEventListener('pointerdown',e=>{ if(e.pointerType!=='mouse') return; down=true; dragging=false; sx=e.clientX; sl=crate.scrollLeft; });
+  addEventListener('pointermove',e=>{ if(!down) return; const dx=e.clientX-sx; if(Math.abs(dx)>6){ dragging=true; crate.style.scrollSnapType='none'; } if(dragging) crate.scrollLeft=sl-dx; });
+  addEventListener('pointerup',()=>{ if(!down) return; down=false; crate.style.scrollSnapType=''; setTimeout(()=>dragging=false,0); });
+  $('#np-play').addEventListener('click',()=>window.GusRecords&&GusRecords.toggle());
+  $('#np-prev').addEventListener('click',()=>window.GusRecords&&GusRecords.prev());
+  $('#np-next').addEventListener('click',()=>window.GusRecords&&GusRecords.next());
+  $('#np-x').addEventListener('click',()=>{ if(window.GusRecords) GusRecords.stop(); np.classList.remove('on'); room.classList.remove('np-on'); });
+  $('#np-seek').addEventListener('change',e=>window.GusRecords&&GusRecords.seek(+e.target.value));
+  // one sound at a time: a video starting, or leaving the room, pauses the record
+  room.addEventListener('click',e=>{ if(e.target.closest('.lite, .ep') && window.GusRecords) GusRecords.pause(); }, true);
+  addEventListener('hashchange',()=>{ if(location.hash!=='#/gus' && window.GusRecords) GusRecords.pause(); });
+  // load the shelf when the room is first opened
+  function enter(){ if(location.hash==='#/gus') load().then(()=>{ if(!crate.children.length) fillCrate(); }).catch(()=>{ album.innerHTML='<p>The records could not load just now.</p>'; }); }
+  addEventListener('hashchange',enter); enter();
 })();
 
 /* ---------- apps + filter ---------- */
