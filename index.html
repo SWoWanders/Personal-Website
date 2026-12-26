@@ -251,7 +251,7 @@ body[data-room="gus"]{--paper:#004C68; --p1:#93D27D; --p2:#EDB41A; --p3:#9B4AA8;
 .flip:disabled{opacity:.3; cursor:default; transform:none}
 .crate{display:flex; gap:clamp(12px,2vw,20px); overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:4px; padding:6px 4px 16px; scrollbar-width:thin; overscroll-behavior-x:contain}
 .rec{flex:0 0 clamp(118px,24vw,168px); scroll-snap-align:start; display:flex; flex-direction:column; gap:8px; background:none; border:0; padding:0; font:inherit; color:#000; text-align:left; cursor:pointer}
-.rec img{width:100%; aspect-ratio:1; display:block; border:4px solid #000; box-shadow:4px 5px 0 #000; background:#004C68; transition:transform .25s ease, box-shadow .25s ease}
+.rec img{width:100%; height:auto; aspect-ratio:1; object-fit:cover; display:block; border:4px solid #000; box-shadow:4px 5px 0 #000; background:#004C68; transition:transform .25s ease, box-shadow .25s ease}
 .rec b{font-weight:900; font-size:14px; line-height:1.2}
 .rec span{font-size:12px; font-weight:700; opacity:.7; line-height:1.2}
 .rec:hover img, .nav-mode .rec:focus img{transform:translate(-2px,-4px) rotate(-1deg); box-shadow:7px 10px 0 #000}
