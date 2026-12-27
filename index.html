@@ -267,6 +267,15 @@ body[data-room="gus"]{--paper:#004C68; --p1:#93D27D; --p2:#EDB41A; --p3:#9B4AA8;
 .play-all{font:inherit; font-weight:900; text-transform:uppercase; letter-spacing:.06em; font-size:16px; padding:12px 20px; min-height:48px; border:4px solid #000; background:var(--red,#C81627); color:#fff; cursor:pointer; box-shadow:5px 6px 0 #000}
 .play-all:hover{transform:translate(-2px,-3px); box-shadow:7px 9px 0 #000}
 .tracks{list-style:none; margin:18px 0 0; padding:0; border-top:3px solid #000}
+.tracks li{display:grid; grid-template-columns:1fr 52px; border-bottom:3px solid #000}
+.tracks li .trk{border-bottom:0}
+.dl{font:inherit; font-weight:900; font-size:12px; border:0; border-left:3px solid #000; background:none; color:#000; cursor:pointer; display:grid; place-items:center; padding:0; min-height:48px}
+.dl svg{width:20px; height:20px}
+.dl:hover, .nav-mode .dl:focus{background:#EDB41A; outline:none}
+.dl:disabled{cursor:progress; background:#FFF3D6}
+.dl.busy{font-variant-numeric:tabular-nums}
+.dl-none{border-left:3px solid #000}
+@media (max-width:480px){ .trk .tag.live{display:none} .trk{grid-template-columns:2em 1fr auto auto} }
 .trk{display:grid; grid-template-columns:2.2em 1fr auto auto; align-items:center; gap:10px; width:100%; min-height:48px; padding:8px 10px; border:0; border-bottom:3px solid #000; background:none; font:inherit; color:#000; text-align:left; cursor:pointer}
 .trk:hover, .nav-mode .trk:focus{background:#FFF3D6; outline:none; box-shadow:inset 6px 0 0 #EDB41A}
 .trk .n{font-weight:900; opacity:.55; font-variant-numeric:tabular-nums}
@@ -827,11 +836,22 @@ $$('[data-link]').forEach(el=>{
       <div><div class="album-head"><span class="who ${a.owner==='G'?'g':''}">${a.owner==='G'?"Gus's record":"Wendell's record"}</span>
         <h3>${esc(a.title)}</h3><p>${esc(a.artist)}${a.by?' · '+esc(a.by):''} · ${a.tracks.length} track${a.tracks.length>1?'s':''}</p>
         <button class="play-all" type="button">▶ Play the album</button></div>
-        <ol class="tracks">${a.tracks.map((t,i)=>`<li><button class="trk" type="button" data-i="${i}" aria-label="Play ${esc(t[0])}"><span class="n">${i+1}</span><span class="t">${esc(t[0])}</span>${isFile(a,i)?'<span class="tag">Recording</span>':'<span class="tag live">In-browser</span>'}<span class="d">${t[1]}</span></button></li>`).join('')}</ol>
-        <p class="legend"><span><span class="tag" style="font-size:10px;font-weight:900;padding:2px 6px;border:2px solid #000;background:#EDB41A">Recording</span> studio recording</span><span><span class="tag" style="font-size:10px;font-weight:900;padding:2px 6px;border:2px dashed #000;opacity:.6">In-browser</span> made live in your browser by the show's music machines</span></p></div>`;
+        <ol class="tracks">${a.tracks.map((t,i)=>`<li><button class="trk" type="button" data-i="${i}" aria-label="Play ${esc(t[0])}"><span class="n">${i+1}</span><span class="t">${esc(t[0])}</span>${isFile(a,i)?'<span class="tag">Recording</span>':'<span class="tag live">In-browser</span>'}<span class="d">${t[1]}</span></button>${isFile(a,i)?'<span class="dl-none"></span>':`<button class="dl" type="button" data-i="${i}" aria-label="Download ${esc(t[0])} as an MP3" title="Download as MP3">${DL_ICON}</button>`}</li>`).join('')}</ol>
+        <p class="legend"><span><span class="tag" style="font-size:10px;font-weight:900;padding:2px 6px;border:2px solid #000;background:#EDB41A">Recording</span> studio recording</span><span><span class="tag" style="font-size:10px;font-weight:900;padding:2px 6px;border:2px dashed #000;opacity:.6">In-browser</span> made live in your browser by the show's music machines · ⤓ download it as an MP3</span></p></div>`;
     $('.play-all',album).addEventListener('click',()=>play(a,0));
     $$('.trk',album).forEach(b=>b.addEventListener('click',()=>play(a,+b.dataset.i)));
+    $$('.dl',album).forEach(b=>b.addEventListener('click',()=>save(a,+b.dataset.i,b)));
     if(st.album) update(st);
+  }
+  const DL_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-5-5m5 5l5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>';
+  let saving=null;
+  async function save(a,i,btn){
+    if(saving){ toast('One moment: still making '+saving); return; }
+    saving=a.tracks[i][0]; btn.disabled=true; btn.classList.add('busy'); btn.textContent='0%';
+    toast('Making an MP3 of “'+saving+'” on your device. This takes a little while.');
+    try{ await load(); const name=await GusRecords.download(a,i,x=>{ btn.textContent=Math.round(x*100)+'%'; }); toast('Saved: '+name); }
+    catch(e){ toast('Sorry, that MP3 could not be made on this device.'); }
+    finally{ saving=null; btn.disabled=false; btn.classList.remove('busy'); btn.innerHTML=DL_ICON; }
   }
   async function play(a,i){ try{ await load(); }catch(e){ toast('The record player could not load. Try again?'); return; } GusRecords.play(a,i); np.classList.add('on'); room.classList.add('np-on'); }
   function update(st){
@@ -841,8 +861,9 @@ $$('[data-link]').forEach(el=>{
     const pb=$('#np-play'); pb.textContent=st.playing?'❚❚':'▶'; pb.setAttribute('aria-label', st.playing?'Pause':'Play');
     const seek=$('#np-seek'); seek.disabled=!st.seekable; seek.max=Math.max(1,Math.floor(st.dur)); if(!seek.matches(':active')) seek.value=Math.floor(st.pos);
     $('#np-cur').textContent=fmt(st.pos); $('#np-dur').textContent=fmt(st.dur);
-    $$('.trk',album).forEach(b=>{ const on=sel&&sel.key===a.key&&+b.dataset.i===st.i; b.setAttribute('aria-current', on?'true':'false'); b.classList.toggle('paused', on&&!st.playing);
-      const n=$('.n',b); n.innerHTML = on ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : String(+b.dataset.i+1); });
+    $$('.trk',album).forEach(b=>{ const on=sel&&sel.key===a.key&&+b.dataset.i===st.i; b.classList.toggle('paused', on&&!st.playing);
+      if((b.getAttribute('aria-current')==='true')===on && b.dataset.drawn) return; b.dataset.drawn=1; b.setAttribute('aria-current', on?'true':'false');
+      $('.n',b).innerHTML = on ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : String(+b.dataset.i+1); });
     if(st.error) toast(st.error);
   }
   $$('.crate-tab').forEach(t=>t.addEventListener('click',()=>{ who=t.dataset.who; $$('.crate-tab').forEach(x=>x.setAttribute('aria-selected', x===t?'true':'false')); fillCrate(); }));

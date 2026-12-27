@@ -205,7 +205,7 @@ const XMAS = (() => {
       if (X.onEnd) { const f = X.onEnd; X.onEnd = null; X.runout = true; X.click = 0; diag(`${X.name}: the end of side ${(X.tracks[i - 1] || {}).side}`); try { f(); } catch (e) {} return; }
       stop(); MUSIC.playing = null; diag(`${X.name}: the record is finished`); return;
     }
-    T.spb = 60 / T.bpm; const L = build(T, (Math.random() * 1e9) | 0); X.track = i; X.ev = L.ev; X.at = 0; X.t0 = AC.currentTime + .2; X.endT = X.t0 + L.beats * T.spb; X.T = T;
+    T.spb = 60 / T.bpm; const L = build(T, 12345 + i); X.track = i; X.ev = L.ev; X.at = 0; X.t0 = AC.currentTime + .2; X.endT = X.t0 + L.beats * T.spb; X.T = T;
     diag(`${X.name}, side ${T.side}, track ${X.tracks.filter((t, k) => k <= i && t.side === T.side).length}: "${T.title}"`);
   }
   // how long a run of tracks lasts (for the tone arm's slow creep across the record)
@@ -215,7 +215,7 @@ const XMAS = (() => {
     const now = AC.currentTime, T = X.T;
     if (X.runout) { if (now >= X.click) { X.click = now + 1.8; noise(now + .02, 'highpass', 1800, .02, .05); crackle(now + .05, 2); } return; }      // tick... tick... round the run-out groove
     if (X.gap) { if (now >= X.gap) { X.gap = null; startTrack(X.track + 1); } else if (Math.random() < .3) crackle(now + .1, 1); return; }
-    while (X.at < X.ev.length && X.t0 + X.ev[X.at][0] * T.spb < now + .6) { const [b, f] = X.ev[X.at++]; const t = Math.max(now + .02, X.t0 + b * T.spb); try { f(t); } catch (e) {} }
+    while (X.at < X.ev.length && X.t0 + X.ev[X.at][0] * T.spb < now + 1.6) { const [b, f] = X.ev[X.at++]; const t = Math.max(now + .02, X.t0 + b * T.spb); try { f(t); } catch (e) {} }
     if (Math.random() < .12) crackle(now + .2, 1);
     if (X.at >= X.ev.length && now > X.endT) { const nx = X.tracks[X.track + 1]; X.gap = now + (X.track + 1 >= X.to ? 2.2 : nx && nx.side !== T.side ? 7 : 3.2); }      // a short pause between tracks (longer while the record is turned over)
   }
@@ -229,13 +229,18 @@ const XMAS = (() => {
   function stop(quick) { if (!AC) live(); X.on = false; X.gap = null; X.runout = false; X.onEnd = null; clearInterval(X.timer); X.timer = null; if (X.out && AC) { X.out.gain.cancelScheduledValues(AC.currentTime); X.out.gain.setTargetAtTime(0, AC.currentTime, quick ? .05 : .3); } }
   function level(v) { if (X.out && AC && X.on) X.out.gain.setTargetAtTime(v * .9, AC.currentTime, .3); }
   // render one track to an AudioBuffer, faster than real time (for making a preview file)
-  async function render(i, sr = 44100, tracks = XM_TRACKS) {
+  // (website) a few seconds at a time, adding each stretch's notes just before it, so long tracks render quickly
+  async function render(i, sr = 44100, tracks = XM_TRACKS, onProg, channels = 2) {
     const T = tracks[i]; T.spb = 60 / T.bpm; const L = build(T, 12345 + i), secs = L.beats * T.spb + 6;
-    const off = new OfflineAudioContext(2, Math.ceil(secs * sr), sr), saved = [AC, DEST, X.out, X.outCtx];
-    AC = off; DEST = off.destination; X.out = null; bus(); X.out.gain.value = .9;
-    for (const [b, f] of L.ev) { try { f(.3 + b * T.spb); } catch (e) {} }
-    for (let t = .2; t < secs; t += .3) if (Math.random() < .12) crackle(t, 1);
-    const buf = await off.startRendering(); [AC, DEST, X.out, X.outCtx] = saved; return buf;
+    const off = new OfflineAudioContext(channels, Math.ceil(secs * sr), sr), keys = ['out', 'outCtx', 'bus', 'vib', 'nbuf'];
+    const mine = { AC: off, DEST: off.destination, out: null }, swap = () => { const a = [AC, DEST], b = {}; for (const k of keys) b[k] = X[k]; AC = mine.AC; DEST = mine.DEST; for (const k of keys) X[k] = mine[k];
+      return () => { for (const k of keys) mine[k] = X[k]; [AC, DEST] = a; for (const k of keys) X[k] = b[k]; }; };
+    let back = swap(); bus(); X.out.gain.value = .9; back();
+    let at = 0, ct = .2; const upTo = lim => { const back = swap(); try {
+      while (at < L.ev.length && .3 + L.ev[at][0] * T.spb < lim) { const [b, f] = L.ev[at++]; try { f(.3 + b * T.spb); } catch (e) {} }
+      for (; ct < Math.min(lim, secs); ct += .3) if (Math.random() < .12) crackle(ct, 1); } finally { back(); } };
+    upTo(4); for (let t = 2; t < secs; t += 2) off.suspend(t).then(() => { upTo(t + 4); onProg && onProg(t / secs); off.resume(); });
+    return await off.startRendering();
   }
   // how far through the side the needle is (0 to 1; 1 once it's in the run-out groove)
   function progress() { if (X.runout) return 1; if (!AC || !X.on) return 0; return Math.min(.97, (AC.currentTime - X.sideT0) / Math.max(1, X.sideLen)); }
@@ -430,7 +435,7 @@ const JAZZ = (() => {
     if (J.endT ? AC.currentTime > J.endT : performance.now() > J.ends) { const f = J.onEnd; J.onEnd = null; stop(); if (f) f(); return; }
     const six = 60 / J.S.bpm / 4;
     if (J.t < AC.currentTime - .1) J.t = AC.currentTime + .05;
-    while (J.t < AC.currentTime + .8 && (!J.endT || J.t < J.endT - .3)) { step(J.t); J.t += six; }
+    while (J.t < AC.currentTime + 1.6 && (!J.endT || J.t < J.endT - .3)) { step(J.t); J.t += six; }
   }
   function start(S) {
     if (!AC) return; bus(); stop(true);
@@ -453,7 +458,16 @@ const JAZZ = (() => {
     const g = J.out.gain; g.cancelScheduledValues(AC.currentTime); g.setTargetAtTime(.55 * (S.level || 1), AC.currentTime, .4); g.setTargetAtTime(0, J.endT - 3, .9);
     J.timer = setInterval(tick, 100);
   }
-  return { start, startAt, stop, level, get on() { return J.on; }, get piece() { return J.on ? J.S : null; } };
+  // (website) render a whole track ahead of time, into an offline context, for a download
+  // returns upTo(t): adds the notes up to time t (a few seconds at a time, so the render stays light)
+  function renderAt(S, o, off, dest) {
+    const keys = ['out', 'bus', 'vibBus', 'lp', 'S', 'step', 'deg', 'seed', 't'], mine = {}, swap = () => { const a = [AC, musicGain], b = {}; for (const k of keys) b[k] = J[k]; AC = mine.AC; musicGain = mine.mg; for (const k of keys) J[k] = mine[k]; return () => { for (const k of keys) mine[k] = J[k]; mine.AC = AC; mine.mg = musicGain; [AC, musicGain] = a; for (const k of keys) J[k] = b[k]; }; };
+    Object.assign(mine, { AC: off, mg: dest, out: null, S, step: 0, deg: null, seed: o.seed, t: .15 });
+    const end = .15 + o.dur, six = 60 / S.bpm / 4;
+    let back = swap(); bus(); const g = J.out.gain; g.setValueAtTime(.55 * (S.level || 1), 0); g.setTargetAtTime(0, end - 3, .9); back();
+    return lim => { const back = swap(); try { while (J.t < Math.min(lim, end - .3)) { step(J.t); J.t += six; } } finally { back(); } };
+  }
+  return { start, startAt, renderAt, stop, level, get on() { return J.on; }, get piece() { return J.on ? J.S : null; } };
 })();
 /* ============================================================================
    NEW FOR THE WEBSITE: every track on Gus and Wendell's records, playable.
@@ -471,30 +485,31 @@ function grSeed(str) { let h = 2166136261; for (const c of str) { h ^= c.charCod
 const PAR = (() => {
   let ctx = null, out = null, bus = null, rev = null, nbuf = null, vib = null;
   function setup(c, dest) {
-    if (ctx === c && out) return; ctx = c;
+    if (!c) { ctx = null; out = null; return; }
+    if (ctx === c && out) return; ctx = c; FILT.clear();
     out = c.createGain(); out.gain.value = 0; out.connect(dest);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
     const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 45;
     bus = c.createGain(); bus.connect(hp); hp.connect(lp); lp.connect(out);
     // a warm hall: a short, soft reverb made from decaying noise
-    const L = Math.floor(c.sampleRate * 2.4), ir = c.createBuffer(2, L, c.sampleRate);
+    const L = Math.floor(c.sampleRate * 1.8), ir = c.createBuffer(2, L, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3.2); }
     rev = c.createConvolver(); rev.buffer = ir; const wet = c.createGain(); wet.gain.value = .28; bus.connect(rev); rev.connect(wet); wet.connect(lp);
     nbuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = nbuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     vib = c.createOscillator(); vib.frequency.value = 5.3; const vd = c.createGain(); vd.gain.value = 7; vib.connect(vd); vib.start(); PAR.vibDepth = vd;
   }
   const env = (g, t, a, p, dec) => { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(p, t + a); g.gain.setTargetAtTime(.0001, t + a, dec); };
-  function o(type, f, t, d, p, a, dec, dest = bus) { const x = ctx.createOscillator(), g = ctx.createGain(); x.type = type; x.frequency.value = f; env(g, t, a, p, dec); x.connect(g); g.connect(dest); x.start(t); x.stop(t + a + dec * 7 + d); return x; }
+  function o(type, f, t, d, p, a, dec, dest = bus) { const x = ctx.createOscillator(), g = ctx.createGain(), life = a + Math.min(dec * 4, 4); x.type = type; x.frequency.value = f; env(g, t, a, p, dec); g.gain.setTargetAtTime(0, t + life - .06, .02); x.connect(g); g.connect(dest); x.start(t); x.stop(t + life + .06); return x; }
   function held(type, f, t, d, p, a, r, dest = bus, wobble) {           // a sustained note: swell in, hold, let go
     const x = ctx.createOscillator(), g = ctx.createGain(); x.type = type; x.frequency.value = f; if (wobble) PAR.vibDepth.connect(x.detune);
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(p, t + a); g.gain.setValueAtTime(p, t + Math.max(a, d)); g.gain.setTargetAtTime(.0001, t + Math.max(a, d), r);
-    x.connect(g); g.connect(dest); x.start(t); x.stop(t + Math.max(a, d) + r * 6); return x;
+    x.connect(g); g.connect(dest); x.start(t); x.stop(t + Math.max(a, d) + r * 4.5); return x;
   }
-  function filt(type, f, q = .7) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(bus); return b; }
+  const FILT = new Map(); function filt(type, f, q = .7) { const k = type + f + '/' + q; let b = FILT.get(k); if (!b) { b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(bus); FILT.set(k, b); } return b; }
   function tick(t, f, dec, p, type = 'bandpass', q = 1) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = nbuf; b.type = type; b.frequency.value = f; b.Q.value = q; env(g, t, .002, p, dec); s.connect(b); b.connect(g); g.connect(bus); s.start(t, Math.random() * .5); s.stop(t + dec * 6 + .05); }
   const I = {
     // a parlour piano: a struck string, its overtones fading faster than the note, a soft hammer at the start
-    piano(t, m, d, v) { const f = GR_mtof(m), dec = Math.min(2.6, .35 + d * .9) * (m > 84 ? .6 : 1);
+    piano(t, m, d, v) { const f = GR_mtof(m), dec = Math.min(1.5, .3 + d * .6) * (m > 84 ? .6 : 1);
       o('sine', f, t, d, .16 * v, .004, dec); o('sine', f * 2, t, d, .05 * v, .003, dec * .45); o('triangle', f * 3, t, d, .018 * v, .002, dec * .22); tick(t, Math.min(5000, f * 4), .01, .02 * v); },
     harpsi(t, m, d, v) { const f = GR_mtof(m), lp = filt('lowpass', 4200); o('sawtooth', f, t, d, .045 * v, .002, .55, lp); o('square', f * 2, t, d, .018 * v, .001, .25, lp); },
     strings(t, m, d, v) { const f = GR_mtof(m), lp = filt('lowpass', m > 72 ? 3200 : 1800); for (const det of [-6, 6]) { const x = held('sawtooth', f, t, d, .028 * v, .12, .35, lp, true); x.detune.value = det; } },
@@ -507,8 +522,8 @@ const PAR = (() => {
     harp(t, m, d, v) { const f = GR_mtof(m); o('triangle', f, t, d, .07 * v, .002, 1.4); o('sine', f * 2, t, d, .02 * v, .001, .5); },
     celesta(t, m, d, v) { const f = GR_mtof(m); o('sine', f, t, d, .07 * v, .002, 1.1); o('sine', f * 4, t, d, .012 * v, .001, .15); o('sine', f * 2.01, t, d, .015 * v, .001, .4); },
     organ(t, m, d, v) { const f = GR_mtof(m); for (const [r, p] of [[1, .04], [2, .02], [4, .008], [.5, .025]]) held('sine', f * r, t, d, p * v, .08, .4); },
-    choir(t, m, d, v) { const f = GR_mtof(m), mix = ctx.createGain(); for (const [ff, q, gg] of [[750, 7, 1], [1150, 9, .5], [2800, 11, .2]]) { const b = ctx.createBiquadFilter(), g = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = ff; b.Q.value = q; g.gain.value = gg; mix.connect(b); b.connect(g); g.connect(bus); }
-      for (const det of [-7, 7]) { const x = held('sawtooth', f, t, d, .07 * v, d * .35, .8, mix, true); x.detune.value = det; } },
+    choir(t, m, d, v) { const f = GR_mtof(m); if (!PAR.choirIn || PAR.choirCtx !== ctx) { const mix = ctx.createGain(); for (const [ff, q, gg] of [[750, 7, 1], [1150, 9, .5], [2800, 11, .2]]) { const b = ctx.createBiquadFilter(), g = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = ff; b.Q.value = q; g.gain.value = gg; mix.connect(b); b.connect(g); g.connect(bus); } PAR.choirIn = mix; PAR.choirCtx = ctx; }
+      for (const det of [-7, 7]) { const x = held('sawtooth', f, t, d, .07 * v, d * .35, .8, PAR.choirIn, true); x.detune.value = det; } },
     bell(t, m, d, v) { const f = GR_mtof(m); for (const [r, p, dec] of [[.5, .04, 4], [1, .06, 3], [1.19, .03, 2.2], [2, .025, 1.5], [2.74, .012, .9]]) o('sine', f * r, t, 0, p * v, .003, dec); },
     timp(t, m, d, v) { const x = ctx.createOscillator(), g = ctx.createGain(), f = GR_mtof(m); x.frequency.setValueAtTime(f * 1.4, t); x.frequency.exponentialRampToValueAtTime(f, t + .06); env(g, t, .004, .22 * v, .9); x.connect(g); g.connect(bus); x.start(t); x.stop(t + 5); tick(t, 300, .08, .05 * v, 'lowpass'); }
   };
@@ -527,13 +542,18 @@ function grSeq(build, ens) {
     og.setTargetAtTime(0, end - 2.2, .9);      // a gentle fade on the last chord
     S.timer = setInterval(() => {
       if (!S.on) return; const now = ctx.currentTime;
-      while (S.i < piece.ev.length && S.t0 + piece.ev[S.i][0] * spb < now + .7) { const [b, f] = piece.ev[S.i++]; try { f(Math.max(now, S.t0 + b * spb), spb); } catch (e) {} }
+      while (S.i < piece.ev.length && S.t0 + piece.ev[S.i][0] * spb < now + 1.6) { const [b, f] = piece.ev[S.i++]; try { f(Math.max(now, S.t0 + b * spb), spb); } catch (e) {} }
       if (now > end + 1.5) { stop(); onEnd && onEnd(); }
-    }, 60);
+    }, 100);
   }
   function stop() { S.on = false; clearInterval(S.timer); S.timer = null; if (ens.out) { const g = ens.out.gain, c = g.context || null; } }
   function hush(ctx) { stop(); if (ens.out) { ens.out.gain.cancelScheduledValues(ctx.currentTime); ens.out.gain.setTargetAtTime(0, ctx.currentTime, .05); } }
-  return { start, stop, hush };
+  function render(off, dest, piece) {          // for a download: returns upTo(t), which adds the notes up to time t
+    ens.setup(off, dest); const spb = 60 / piece.bpm, t0 = .12, end = t0 + piece.beats * spb, g = ens.out.gain;
+    g.setValueAtTime(piece.level || .9, 0); g.setTargetAtTime(0, end - 2.2, .9);
+    let i = 0; return lim => { while (i < piece.ev.length && t0 + piece.ev[i][0] * spb < lim) { const [b, f] = piece.ev[i++]; try { f(t0 + b * spb, spb); } catch (e) {} } };
+  }
+  return { start, stop, hush, render };
 }
 
 // ---------- the classical composer ----------
@@ -626,6 +646,7 @@ const ROCKB = (() => {
   let ctx = null, out = null, bus = null, gtr = null, nbuf = null;
   function curve(k) { const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = (1 + k) * x / (1 + k * Math.abs(x)); } return c; }
   function setup(c, dest) {
+    if (!c) { ctx = null; out = null; return; }
     if (ctx === c && out) return; ctx = c;
     out = c.createGain(); out.gain.value = 0; out.connect(dest);
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.connect(out);
@@ -646,10 +667,10 @@ const ROCKB = (() => {
     hat(t, v = 1, open) { nz(t, 'highpass', 7500, open ? .12 : .025, .09 * v); },
     crash(t, v = 1) { nz(t, 'highpass', 5000, .9, .14 * v, .5); },
     bass(t, m, d, v = 1) { const f = GR_mtof(m), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.connect(bus);
-      for (const [type, p] of [['sawtooth', .09], ['sine', .16]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(p * v, t + .005); g.gain.setTargetAtTime(.0001, t + d * .85, .05); o.connect(g); g.connect(lp); o.start(t); o.stop(t + d + .4); } },
+      for (const [type, p] of [['sawtooth', .14]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(p * v, t + .005); g.gain.setTargetAtTime(.0001, t + d * .85, .05); o.connect(g); g.connect(lp); o.start(t); o.stop(t + d + .4); } },
     // a power chord through a little amp turned up: root, fifth and octave, two strings each, slightly out of tune
-    power(t, m, d, v = 1, mute) { for (const [x, p] of [[0, 1], [7, .8], [12, .5]]) for (const det of [-9, 8]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = GR_mtof(m + x); o.detune.value = det;
-        g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.12 * p * v, t + .004); g.gain.setTargetAtTime(.0001, t + (mute ? .03 : d * .9), mute ? .05 : .12); o.connect(g); g.connect(gtr); o.start(t); o.stop(t + d + .6); } },
+    power(t, m, d, v = 1, mute) { for (const [x, p, det] of [[0, 1.3, -9], [0, 1.3, 8], [7, 1.1, 5], [12, .7, -4]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = GR_mtof(m + x); o.detune.value = det;
+        g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.12 * p * v, t + .004); g.gain.setTargetAtTime(.0001, t + (mute ? .03 : d * .9), mute ? .05 : .12); o.connect(g); g.connect(gtr); o.start(t); o.stop(t + (mute ? .35 : d + .6)); } },
     lead(t, m, d, v = 1) { const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); o.type = 'square'; o.frequency.value = GR_mtof(m); l.frequency.value = 5.5; lg.gain.value = 18; l.connect(lg); lg.connect(o.detune);
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.09 * v, t + .01); g.gain.setTargetAtTime(.0001, t + d * .9, .08); o.connect(g); g.connect(gtr); o.start(t); l.start(t); o.stop(t + d + .5); l.stop(t + d + .5); }
   };
@@ -767,7 +788,7 @@ window.GusRecords = (() => {
   const st = { album: null, i: -1, kind: null, t0: 0, from: 0, dur: 0, playing: false, listeners: new Set(), el: null };
   function audio() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const AX = window.AudioContext || window.webkitAudioContext; try { ctx = new AX({ latencyHint: 'playback' }); } catch (e) { ctx = new AX(); }
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .2; lim.connect(ctx.destination);
     out = ctx.createGain(); out.gain.value = .9; out.connect(lim); GusRecords.__out = out;
     AC = ctx; master = out; musicGain = out; sfxGain = out;        // the show's engines play into this
@@ -836,7 +857,50 @@ window.GusRecords = (() => {
     } catch (e) {}
   }
   setInterval(() => { if (st.playing && st.kind !== 'file') emit(); }, 500);
-  return { play, pause, resume, toggle, next, prev, seek, stop, state, kindOf, on: f => st.listeners.add(f) };
+  // ---- downloads: a track is made on the visitor's own device (faster than real time) and saved as an MP3 ----
+  const lame = () => window.lamejs ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'gus-records/lame.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  async function renderTrack(al, i, onProg) {
+    const kind = kindOf(al, i), T = al.tracks[i][0], dur = secs(al.tracks[i][1]), SR = 44100;
+    let buf;
+    if (kind === 'xmas') buf = await XMAS.render(i, SR, XM_SETS[al.key] || XM_TRACKS, x => onProg && onProg(x * .7), 1);
+    else {
+      const len = kind === 'jazz' ? dur + 1 : (kind === 'rock' ? cache(al.key + i, () => ROCKB.compose(rockTrack(al.key, i, T), dur)) : cache(al.key + i, () => CL.compose(kind === 'space' ? planetTrack(T) : classicalTrack(al.key, i, T), dur)));
+      const total = typeof len === 'number' ? len : (.12 + len.beats * 60 / len.bpm + 1.5);
+      const off = new OfflineAudioContext(1, Math.ceil(total * SR), SR);
+      const lim = off.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .2; lim.connect(off.destination);
+      const o = off.createGain(); o.gain.value = .9; o.connect(lim);
+      let upTo;
+      if (kind === 'jazz') upTo = JAZZ.renderAt(jazzTrack(al.key, i, T), { seed: grSeed(al.key + T), dur }, off, o);
+      else upTo = (kind === 'rock' ? RKS : CLS).render(off, o, len);
+      // render two seconds at a time, adding each stretch's notes just before it plays
+      const W = 2; upTo(W * 2);
+      for (let t = W; t < total; t += W) off.suspend(t).then(() => { upTo(t + W * 2); onProg && onProg(t / total * .7); off.resume(); });
+      try { buf = await off.startRendering(); }
+      finally { if (kind === 'rock') ROCKB.setup(null); else if (kind !== 'jazz') PAR.setup(null); }   // the live player rebuilds its own next time
+    }
+    onProg && onProg(.7);
+    await lame();
+    const ch = [buf.getChannelData(0)], mono = buf.numberOfChannels === 1 || true, enc = new lamejs.Mp3Encoder(1, buf.sampleRate, 160), out = [], N = 1152 * 40;
+    let src = buf.getChannelData(0); if (buf.numberOfChannels > 1) { const r = buf.getChannelData(1); src = new Float32Array(src.length); const l = buf.getChannelData(0); for (let k = 0; k < src.length; k++) src[k] = (l[k] + r[k]) * .5; }
+    let pk = 0; for (let k = 0; k < src.length; k++) { const v = src[k] < 0 ? -src[k] : src[k]; if (v > pk) pk = v; }
+    const gain = pk > 0 ? Math.min(2.5, .9 / pk) : 1;     // bring each file up to full volume
+    const pcm = new Int16Array(N);
+    for (let p = 0; p < src.length; p += N) {
+      const n = Math.min(N, src.length - p); for (let k = 0; k < n; k++) { const v = Math.max(-1, Math.min(1, src[p + k] * gain)); pcm[k] = v < 0 ? v * 32768 : v * 32767; }
+      const mp = enc.encodeBuffer(n === N ? pcm : pcm.subarray(0, n)); if (mp.length) out.push(new Uint8Array(mp));
+      if ((p / N) % 8 === 0) { onProg && onProg(.7 + .3 * p / src.length); await new Promise(r => setTimeout(r, 0)); }
+    }
+    const end = enc.flush(); if (end.length) out.push(new Uint8Array(end));
+    onProg && onProg(1);
+    return new Blob(out, { type: 'audio/mpeg' });
+  }
+  async function download(al, i, onProg) {
+    if (st.playing && /classical|space|rock/.test(st.kind)) pause();
+    const blob = await renderTrack(al, i, onProg), name = `${al.artist} - ${al.tracks[i][0]}`.replace(/[\\/:*?"<>|]+/g, '').trim() + '.mp3';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); return name;
+  }
+  return { play, pause, resume, toggle, next, prev, seek, stop, state, kindOf, download, renderTrack, on: f => st.listeners.add(f) };
 })();
 
 })();
